@@ -1,0 +1,31 @@
+name: Build addon
+
+on:
+  push:
+    branches: [ magic-bokeh ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      # The project targets the v145 toolset (VS 2026); the runner has VS 2022, so override it here only.
+      - name: Build x64 Release
+        run: msbuild src\IgcsConnector.sln /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item src\x64\Release\*.addon64 out
+          Copy-Item src\Shader\IgcsDof.fx out
+          Get-ChildItem out | Get-FileHash -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IgcsConnector-magic-bokeh
+          path: out
+          if-no-files-found: error
