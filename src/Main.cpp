@@ -700,6 +700,26 @@ static void displaySettings(reshade::api::effect_runtime* runtime)
 											if(changed) { g_depthOfFieldController.setPetzvalShowGuide(showGuide); saveIniFile(); }
 										}
 
+							ImGui::SeparatorText("Magic Bokeh");
+							{
+								float v = g_depthOfFieldController.getMagicBokehIntensity();
+								changed = ImGui::DragFloat("Magic bokeh intensity", &v, 0.001f, 0.0f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Mimics a vintage lens which has one of its elements reversed:\ndiscs get a bright rim, which becomes a crescent facing the center of the screen.\nZero means no magic bokeh. Works best with a low 'Spherical aberration dim factor'.");
+								if(changed) { g_depthOfFieldController.setMagicBokehIntensity(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehRimWidth();
+								changed = ImGui::DragFloat("Magic bokeh rim width", &v, 0.001f, 0.01f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("The width of the bright rim. Lower values give thinner, more bubble-like outlines\nand need a higher quality to look smooth.");
+								if(changed) { g_depthOfFieldController.setMagicBokehRimWidth(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehCrescent();
+								changed = ImGui::DragFloat("Magic bokeh crescent", &v, 0.001f, 0.0f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("How much the rim fades on the side facing away from the center of the screen.\n0 gives full rings everywhere, 1 gives crescents.\nDiscs near the center of the screen always keep a full rim.");
+								if(changed) { g_depthOfFieldController.setMagicBokehCrescent(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehGlow();
+								changed = ImGui::DragFloat("Magic bokeh glow", &v, 0.001f, 0.0f, 0.25f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Adds a soft halo around in-focus areas, like the modified lens does.\nThis softens the in-focus areas on purpose. Zero keeps them sharp.");
+								if(changed) { g_depthOfFieldController.setMagicBokehGlow(v); saveIniFile(); }
+							}
+
 							ImGui::SeparatorText("Vignetting");
 							bool vignettingEnabled = g_depthOfFieldController.getVignettingEnabled();
 							changed = ImGui::Checkbox("Enable vignetting", &vignettingEnabled);

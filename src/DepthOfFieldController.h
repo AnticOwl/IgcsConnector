@@ -57,6 +57,7 @@ class DepthOfFieldController
 
 		float sampleWeightRGB[3] = {1.0f, 1.0f, 1.0f};
 		float tiltPassSign = 1.0f;
+		float ringDistance = 0.0f;	// 0 is center, 1 is outermost ring
 	};
 
 	struct MagnifierSettings
@@ -191,6 +192,10 @@ public:
 		void setPetzvalCenterX(float newValue) { _petzvalCenterX = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
 		void setPetzvalCenterY(float newValue) { _petzvalCenterY = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
 		void setPetzvalShowGuide(bool newValue) { _petzvalShowGuide = newValue; }
+		void setMagicBokehIntensity(float newValue) { _magicBokehIntensity = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+		void setMagicBokehRimWidth(float newValue) { _magicBokehRimWidth = IGCS::Utils::clampEx(newValue, 0.01f, 1.0f); }
+		void setMagicBokehCrescent(float newValue) { _magicBokehCrescent = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+		void setMagicBokehGlow(float newValue) { _magicBokehGlow = IGCS::Utils::clampEx(newValue, 0.0f, 0.25f); }
 		void setVignettingEnabled(bool newValue) { _vignettingEnabled = newValue; }
 	void setVignettingStart(float newValue)
 	{
@@ -305,6 +310,10 @@ public:
 		float getPetzvalCenterX() { return _petzvalCenterX; }
 		float getPetzvalCenterY() { return _petzvalCenterY; }
 		bool getPetzvalShowGuide() { return _petzvalShowGuide; }
+		float getMagicBokehIntensity() { return _magicBokehIntensity; }
+		float getMagicBokehRimWidth() { return _magicBokehRimWidth; }
+		float getMagicBokehCrescent() { return _magicBokehCrescent; }
+		float getMagicBokehGlow() { return _magicBokehGlow; }
 		bool getVignettingEnabled() { return _vignettingEnabled; }
 		float getVignettingStart() { return _vignettingStart; }
 		float getVignettingEnd() { return _vignettingEnd; }
@@ -359,6 +368,9 @@ private:
 	void performRenderFrameSetupWork();
 	float calculateChannelDimFactor(float angleSegment, float segmentAngleMin, int numberOfSegments);
 
+	// Mirrors magicBokehWeight in IgcsDof.fx for a location far from the screen center. facingCenter: 1 is the side of the disc facing the screen center, 0 the opposite side.
+	float calculateMagicBokehWeight(float ringDistance, float facingCenter) const;
+
 	bool isReshadeStateEmpty()
 	{
 		std::scoped_lock lock(_reshadeStateMutex);
@@ -378,6 +390,7 @@ private:
 	float _xAlignmentDelta = 0.0f;
 	float _yAlignmentDelta = 0.0f;
 	float _tiltPassSign = 1.0f;
+	float _sampleRingDistance = 0.0f;
 	float _highlightBoostFactor = 0.9f;
 	float _highlightGammaFactor = 2.2f;
 	float _sphericalAberrationDimFactor = 0.5f;
@@ -440,6 +453,10 @@ private:
 		float _distortionStartRadius = 0.0f;
 		float _distortionEndRadius = 1.0f;
 		bool _petzvalEnabled = false;
+		float _magicBokehIntensity = 0.0f;
+		float _magicBokehRimWidth = 0.12f;
+		float _magicBokehCrescent = 0.95f;
+		float _magicBokehGlow = 0.0f;
 		float _petzvalTangential = 0.0f;
 		float _petzvalSagittal = 0.0f;
 		float _petzvalStrength = 1.0f;

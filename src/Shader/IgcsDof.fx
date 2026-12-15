@@ -98,6 +98,13 @@ namespace IgcsDOF
 	uniform float PetzvalCenterY < hidden=true; > = 0.5;
 	uniform bool PetzvalShowGuide < hidden=true; > = false;
 
+	uniform float MagicBokehIntensity < hidden=true; > = 0.0;
+	uniform float MagicBokehRimWidth < hidden=true; > = 0.12;
+	uniform float MagicBokehCrescent < hidden=true; > = 0.95;
+	uniform float MagicBokehGlow < hidden=true; > = 0.0;
+	// 0 for the sample in the center of the aperture, 1 for samples on the outermost ring, regardless of aperture shape.
+	uniform float SampleRingDistance < hidden=true; > = 0.0;
+
 	uniform bool LensDistortionEnabled < hidden=true; > = false;
 
 	uniform bool LensDistortionShowGuide < hidden=true; > = false;
@@ -305,6 +312,13 @@ namespace IgcsDOF
 	texture texBlendAccumulate 		{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA32F; };
 	sampler SamplerBlendAccumulate	{ Texture = texBlendAccumulate; MagFilter = POINT; MinFilter = POINT; MipFilter = POINT; };
 	storage StorageBlendAccumulate  { Texture = texBlendAccumulate;  };
+
+	// Magic bokeh weights samples differently per pixel, so the weight sum is tracked per pixel and per channel. Green is stored
+	// in the alpha channel of texBlendAccumulate, red and blue are stored here.
+	texture texWeightAccumulateR	{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = R32F; };
+	storage StorageWeightAccumulateR { Texture = texWeightAccumulateR; };
+	texture texWeightAccumulateB	{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = R32F; };
+	storage StorageWeightAccumulateB { Texture = texWeightAccumulateB; };
 
 	texture texDisplay 		{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGB10A2; };
 	sampler SamplerDisplay	{ Texture = texDisplay;  MagFilter = POINT; MinFilter = POINT; MipFilter = POINT;};
@@ -601,6 +615,28 @@ namespace IgcsDOF
 		return alignment / denominator;
 	}
 
+	// Mimics a lens with one of its elements reversed: discs get a bright rim, which turns into a crescent facing the center of the
+	// screen for discs further away from that center. Keep in sync with DepthOfFieldController::calculateMagicBokehWeight (preview).
+	float magicBokehWeight(float2 uv, float2 alignment)
+	{
+		const float screenAspect = BUFFER_WIDTH * BUFFER_RCP_HEIGHT;
+		float2 p = uv * 2.0 - 1.0;
+		p.y /= screenAspect;
+		p /= length(float2(rcp(screenAspect), 1.0));
+		const float distanceFromCenter = length(p);
+		const float2 directionFromCenter = p / max(1e-6, distanceFromCenter);
+
+		// An out of focus background point ends up at -alignment from its original position, so that's the side of the disc this
+		// sample contributes to. For the foreground it's the opposite side, as the bokeh is inverted there.
+		const float2 directionOnDisc = -alignment / max(1e-9, length(alignment));
+		const float facingCenter = 0.5 - 0.5 * dot(directionOnDisc, directionFromCenter);
+		const float crescent = MagicBokehCrescent * smoothstep(0.0, 0.3, distanceFromCenter);
+		float rim = smoothstep(1.0 - 2.0 * MagicBokehRimWidth, 1.0, SampleRingDistance);
+		rim *= lerp(1.0, facingCenter * facingCenter * facingCenter, crescent);
+		const float body = 0.35 * lerp(1.0, facingCenter, crescent * SampleRingDistance);
+		return lerp(1.0, body + 6.0 * rim, MagicBokehIntensity);
+	}
+
 	struct CSIN 
 	{
 		uint3 groupthreadid     : SV_GroupThreadID;         
@@ -646,7 +682,9 @@ namespace IgcsDOF
 			const float2 aspectRatio = float2(1, float(BUFFER_PIXEL_SIZE.y) / float(BUFFER_PIXEL_SIZE.x));
 			const float2 warpedUv = applyLensDistortion(uv);
 			float2 alignmentToUse = applyTiltedFocusPlane(warpedUv, AlignmentDelta.xy);
-			float2 uvToReadFrom = warpedUv + alignmentToUse * aspectRatio;
+			// Magic bokeh glow misaligns the outer rings slightly, which gives in-focus areas a soft halo around a sharp core.
+			const float glowFactor = MagicBokehIntensity > 0.0 ? 1.0 + MagicBokehGlow * pow(saturate(SampleRingDistance), 4.0) : 1.0;
+			float2 uvToReadFrom = warpedUv + alignmentToUse * glowFactor * aspectRatio;
 
 			bool isInside = all(saturate(uvToReadFrom - uvToReadFrom*uvToReadFrom));
 
@@ -661,6 +699,16 @@ namespace IgcsDOF
 			const float petzvalWeight = petzvalBokehWeight(warpedUv, apertureSample);
 			result.rgb *= petzvalWeight;
 			result.a *= petzvalWeight;
+
+			// With magic bokeh the sample weights no longer add up to the same value for each pixel, so accumulate the real weights per
+			// channel to avoid exposure changes and tints across the image.
+			float3 sampleWeightSum = 1.0;
+			if(MagicBokehIntensity > 0.0)
+			{
+				const float magicWeight = magicBokehWeight(warpedUv, alignmentToUse);
+				result.rgb *= magicWeight;
+				sampleWeightSum = float3(SampleWeightR, SampleWeightG, SampleWeightB) * magicWeight;
+			}
 			float2 normalizedOffset = apertureSample;
 			float2 cateyeOffset = warpedUv * 2 - 1;
 			cateyeOffset.y /= BUFFER_WIDTH * BUFFER_RCP_HEIGHT;
@@ -679,6 +727,7 @@ namespace IgcsDOF
 			
 			result.rgb *= cateyeMask;
 			result.a *= CateyeVignette ? 1 : cateyeMask;
+			sampleWeightSum *= result.a;
 
 			// Optical vignetting adapted from Marty McFly / Pascal Gilcher's qUINT ADOF model.
 			// Keep our Start/End/Strength/Center controls, but use Marty's soft quadratic
@@ -707,12 +756,18 @@ namespace IgcsDOF
 			if(BlendFactor < 0.75)
 			{
 				float4 prevAccumulator = tex2Dfetch(StorageBlendAccumulate, i.dispatchthreadid.xy);
-				result += prevAccumulator;
+				result.rgb += prevAccumulator.rgb;
+				sampleWeightSum.r += tex2Dfetch(StorageWeightAccumulateR, i.dispatchthreadid.xy).x;
+				sampleWeightSum.g += prevAccumulator.a;
+				sampleWeightSum.b += tex2Dfetch(StorageWeightAccumulateB, i.dispatchthreadid.xy).x;
 			}
+			result.a = sampleWeightSum.g;
 
 			tex2Dstore(StorageBlendAccumulate, i.dispatchthreadid.xy, result);
+			tex2Dstore(StorageWeightAccumulateR, i.dispatchthreadid.xy, sampleWeightSum.r);
+			tex2Dstore(StorageWeightAccumulateB, i.dispatchthreadid.xy, sampleWeightSum.b);
 
-			result.rgb /= max(result.w, 1e-6); 
+			result.rgb /= max(sampleWeightSum, 1e-6);
 			result.rgb = CorrectForWhiteAccentuation(result.rgb);
 			float3 dither = goldenDither(i.dispatchthreadid.xy);
 			dither *= 0.999;
