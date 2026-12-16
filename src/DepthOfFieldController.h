@@ -196,6 +196,30 @@ public:
 		void setMagicBokehRimWidth(float newValue) { _magicBokehRimWidth = IGCS::Utils::clampEx(newValue, 0.01f, 1.0f); }
 		void setMagicBokehCrescent(float newValue) { _magicBokehCrescent = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
 		void setMagicBokehGlow(float newValue) { _magicBokehGlow = IGCS::Utils::clampEx(newValue, 0.0f, 0.25f); }
+		void setMagicBokehRimBrightness(float newValue) { _magicBokehRimBrightness = IGCS::Utils::clampEx(newValue, 0.0f, 20.0f); }
+		void setMagicBokehDiscFill(float newValue) { _magicBokehDiscFill = IGCS::Utils::clampEx(newValue, 0.02f, 1.0f); }
+		void setMagicBokehCrescentSharpness(float newValue) { _magicBokehCrescentSharpness = IGCS::Utils::clampEx(newValue, 0.5f, 10.0f); }
+		void setMagicBokehCrescentRadius(float newValue) { _magicBokehCrescentRadius = IGCS::Utils::clampEx(newValue, 0.01f, 1.0f); }
+		void setMagicBokehCrescentRotation(float newValue) { _magicBokehCrescentRotation = IGCS::Utils::clampEx(newValue, -180.0f, 180.0f); }
+		void setMagicBokehRimColor(float newValue) { _magicBokehRimColor = IGCS::Utils::clampEx(newValue, -1.0f, 1.0f); }
+		void setMagicBokehCenterX(float newValue) { _magicBokehCenterX = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+		void setMagicBokehCenterY(float newValue) { _magicBokehCenterY = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+		void setMagicBokehShowGuide(bool newValue) { _magicBokehShowGuide = newValue; }
+		// Resets the look to the defaults, but leaves the intensity as-is
+		void resetMagicBokehLook()
+		{
+			_magicBokehRimWidth = 0.12f;
+			_magicBokehCrescent = 0.95f;
+			_magicBokehGlow = 0.0f;
+			_magicBokehRimBrightness = 6.0f;
+			_magicBokehDiscFill = 0.35f;
+			_magicBokehCrescentSharpness = 3.0f;
+			_magicBokehCrescentRadius = 0.3f;
+			_magicBokehCrescentRotation = 0.0f;
+			_magicBokehRimColor = 0.0f;
+			_magicBokehCenterX = 0.5f;
+			_magicBokehCenterY = 0.5f;
+		}
 		void setVignettingEnabled(bool newValue) { _vignettingEnabled = newValue; }
 	void setVignettingStart(float newValue)
 	{
@@ -314,6 +338,15 @@ public:
 		float getMagicBokehRimWidth() { return _magicBokehRimWidth; }
 		float getMagicBokehCrescent() { return _magicBokehCrescent; }
 		float getMagicBokehGlow() { return _magicBokehGlow; }
+		float getMagicBokehRimBrightness() { return _magicBokehRimBrightness; }
+		float getMagicBokehDiscFill() { return _magicBokehDiscFill; }
+		float getMagicBokehCrescentSharpness() { return _magicBokehCrescentSharpness; }
+		float getMagicBokehCrescentRadius() { return _magicBokehCrescentRadius; }
+		float getMagicBokehCrescentRotation() { return _magicBokehCrescentRotation; }
+		float getMagicBokehRimColor() { return _magicBokehRimColor; }
+		float getMagicBokehCenterX() { return _magicBokehCenterX; }
+		float getMagicBokehCenterY() { return _magicBokehCenterY; }
+		bool getMagicBokehShowGuide() { return _magicBokehShowGuide; }
 		bool getVignettingEnabled() { return _vignettingEnabled; }
 		float getVignettingStart() { return _vignettingStart; }
 		float getVignettingEnd() { return _vignettingEnd; }
@@ -369,7 +402,7 @@ private:
 	float calculateChannelDimFactor(float angleSegment, float segmentAngleMin, int numberOfSegments);
 
 	// Mirrors magicBokehWeight in IgcsDof.fx for a location far from the screen center. facingCenter: 1 is the side of the disc facing the screen center, 0 the opposite side.
-	float calculateMagicBokehWeight(float ringDistance, float facingCenter) const;
+	float calculateMagicBokehWeight(float ringDistance, float facingCenter, int channel) const;
 
 	bool isReshadeStateEmpty()
 	{
@@ -457,6 +490,15 @@ private:
 		float _magicBokehRimWidth = 0.12f;
 		float _magicBokehCrescent = 0.95f;
 		float _magicBokehGlow = 0.0f;
+		float _magicBokehRimBrightness = 6.0f;
+		float _magicBokehDiscFill = 0.35f;
+		float _magicBokehCrescentSharpness = 3.0f;
+		float _magicBokehCrescentRadius = 0.3f;
+		float _magicBokehCrescentRotation = 0.0f;
+		float _magicBokehRimColor = 0.0f;
+		float _magicBokehCenterX = 0.5f;
+		float _magicBokehCenterY = 0.5f;
+		bool _magicBokehShowGuide = false;
 		float _petzvalTangential = 0.0f;
 		float _petzvalSagittal = 0.0f;
 		float _petzvalStrength = 1.0f;

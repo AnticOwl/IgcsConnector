@@ -718,6 +718,45 @@ static void displaySettings(reshade::api::effect_runtime* runtime)
 								changed = ImGui::DragFloat("Magic bokeh glow", &v, 0.001f, 0.0f, 0.25f, "%.3f");
 								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Adds a soft halo around in-focus areas, like the modified lens does.\nThis softens the in-focus areas on purpose. Zero keeps them sharp.");
 								if(changed) { g_depthOfFieldController.setMagicBokehGlow(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehRimBrightness();
+								changed = ImGui::DragFloat("Magic bokeh rim brightness", &v, 0.01f, 0.0f, 20.0f, "%.2f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("How bright the rim is compared to the inside of the discs.\nHigher values give stronger crescents, but more grain as fewer shots do most of the work.");
+								if(changed) { g_depthOfFieldController.setMagicBokehRimBrightness(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehDiscFill();
+								changed = ImGui::DragFloat("Magic bokeh disc fill", &v, 0.001f, 0.02f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("How much light the inside of the discs keeps.\nLow values give hollow bubbles, high values give solid discs.");
+								if(changed) { g_depthOfFieldController.setMagicBokehDiscFill(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehCrescentSharpness();
+								changed = ImGui::DragFloat("Magic bokeh crescent sharpness", &v, 0.01f, 0.5f, 10.0f, "%.2f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("How long the crescents are. Low values give long arcs which wrap around the disc,\nhigh values give short, bright arcs.");
+								if(changed) { g_depthOfFieldController.setMagicBokehCrescentSharpness(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehCrescentRadius();
+								changed = ImGui::DragFloat("Magic bokeh crescent radius", &v, 0.001f, 0.01f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("The distance from the optical center at which the crescents are fully developed.\nCloser to the center, the discs gradually become full rings. 1 is the corner of the screen.");
+								if(changed) { g_depthOfFieldController.setMagicBokehCrescentRadius(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehCrescentRotation();
+								changed = ImGui::DragFloat("Magic bokeh crescent rotation", &v, 0.5f, -180.0f, 180.0f, "%.1f deg");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Rotates the crescents around their discs. 0 faces the optical center,\n180 faces away from it, 90 or -90 gives a swirl.");
+								if(changed) { g_depthOfFieldController.setMagicBokehCrescentRotation(v); saveIniFile(); }
+								v = g_depthOfFieldController.getMagicBokehRimColor();
+								changed = ImGui::DragFloat("Magic bokeh rim color", &v, 0.001f, -1.0f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Adds color fringes to the rims. Positive values give a blue outer edge with a warm band inside it,\nnegative values a warm outer edge with a blue band inside it. Zero means no fringes.\nWorks best with a somewhat wider rim, e.g. 0.2.");
+								if(changed) { g_depthOfFieldController.setMagicBokehRimColor(v); saveIniFile(); }
+								float center[2] = { g_depthOfFieldController.getMagicBokehCenterX(), g_depthOfFieldController.getMagicBokehCenterY() };
+								changed = ImGui::DragFloat2("Magic bokeh optical center X / Y", center, 0.001f, 0.0f, 1.0f, "%.3f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("The point the crescents face. Place it on your subject to let the crescents surround it.");
+								if(changed)
+								{
+									g_depthOfFieldController.setMagicBokehCenterX(center[0]);
+									g_depthOfFieldController.setMagicBokehCenterY(center[1]);
+									saveIniFile();
+								}
+								bool showGuide = g_depthOfFieldController.getMagicBokehShowGuide();
+								changed = ImGui::Checkbox("Show magic bokeh guide", &showGuide);
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Shows the optical center and a ring at the crescent radius during setup.\nOnly visible if the magic bokeh intensity is higher than 0.");
+								if(changed) { g_depthOfFieldController.setMagicBokehShowGuide(showGuide); saveIniFile(); }
+								if(ImGui::Button("Reset magic bokeh look")) { g_depthOfFieldController.resetMagicBokehLook(); saveIniFile(); }
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Sets all magic bokeh settings except the intensity back to their defaults.");
 							}
 
 							ImGui::SeparatorText("Vignetting");

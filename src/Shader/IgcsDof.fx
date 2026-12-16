@@ -102,6 +102,15 @@ namespace IgcsDOF
 	uniform float MagicBokehRimWidth < hidden=true; > = 0.12;
 	uniform float MagicBokehCrescent < hidden=true; > = 0.95;
 	uniform float MagicBokehGlow < hidden=true; > = 0.0;
+	uniform float MagicBokehRimBrightness < hidden=true; > = 6.0;
+	uniform float MagicBokehDiscFill < hidden=true; > = 0.35;
+	uniform float MagicBokehCrescentSharpness < hidden=true; > = 3.0;
+	uniform float MagicBokehCrescentRadius < hidden=true; > = 0.3;
+	uniform float MagicBokehCrescentRotation < hidden=true; > = 0.0;
+	uniform float MagicBokehRimColor < hidden=true; > = 0.0;
+	uniform float MagicBokehCenterX < hidden=true; > = 0.5;
+	uniform float MagicBokehCenterY < hidden=true; > = 0.5;
+	uniform bool MagicBokehShowGuide < hidden=true; > = false;
 	// 0 for the sample in the center of the aperture, 1 for samples on the outermost ring, regardless of aperture shape.
 	uniform float SampleRingDistance < hidden=true; > = 0.0;
 
@@ -615,26 +624,38 @@ namespace IgcsDOF
 		return alignment / denominator;
 	}
 
-	// Mimics a lens with one of its elements reversed: discs get a bright rim, which turns into a crescent facing the center of the
-	// screen for discs further away from that center. Keep in sync with DepthOfFieldController::calculateMagicBokehWeight (preview).
-	float magicBokehWeight(float2 uv, float2 alignment)
+	// Position relative to the magic bokeh optical center. Length is 0 at that center and 1 in the corners if the center is the screen center.
+	float2 magicBokehFieldPosition(float2 uv)
 	{
 		const float screenAspect = BUFFER_WIDTH * BUFFER_RCP_HEIGHT;
-		float2 p = uv * 2.0 - 1.0;
+		float2 p = (uv - float2(MagicBokehCenterX, MagicBokehCenterY)) * 2.0;
 		p.y /= screenAspect;
-		p /= length(float2(rcp(screenAspect), 1.0));
+		return p / length(float2(rcp(screenAspect), 1.0));
+	}
+
+	// Mimics a lens with one of its elements reversed: discs get a bright rim, which turns into a crescent facing the center of the
+	// screen for discs further away from that center. Keep in sync with DepthOfFieldController::calculateMagicBokehWeight (preview).
+	// Returns a weight per channel: with a rim color set, the rim has a different width for red and blue.
+	float3 magicBokehWeight(float2 uv, float2 alignment)
+	{
+		const float2 p = magicBokehFieldPosition(uv);
 		const float distanceFromCenter = length(p);
 		const float2 directionFromCenter = p / max(1e-6, distanceFromCenter);
 
 		// An out of focus background point ends up at -alignment from its original position, so that's the side of the disc this
 		// sample contributes to. For the foreground it's the opposite side, as the bokeh is inverted there.
-		const float2 directionOnDisc = -alignment / max(1e-9, length(alignment));
+		float2 directionOnDisc = -alignment / max(1e-9, length(alignment));
+		const float rotationRadians = radians(MagicBokehCrescentRotation);
+		const float c = cos(rotationRadians);
+		const float s = sin(rotationRadians);
+		directionOnDisc = float2(directionOnDisc.x * c - directionOnDisc.y * s, directionOnDisc.x * s + directionOnDisc.y * c);
 		const float facingCenter = 0.5 - 0.5 * dot(directionOnDisc, directionFromCenter);
-		const float crescent = MagicBokehCrescent * smoothstep(0.0, 0.3, distanceFromCenter);
-		float rim = smoothstep(1.0 - 2.0 * MagicBokehRimWidth, 1.0, SampleRingDistance);
-		rim *= lerp(1.0, facingCenter * facingCenter * facingCenter, crescent);
-		const float body = 0.35 * lerp(1.0, facingCenter, crescent * SampleRingDistance);
-		return lerp(1.0, body + 6.0 * rim, MagicBokehIntensity);
+		const float crescent = MagicBokehCrescent * smoothstep(0.0, max(MagicBokehCrescentRadius, 0.01), distanceFromCenter);
+		const float3 rimWidth = MagicBokehRimWidth * (1.0 + 0.8 * MagicBokehRimColor * float3(1.0, 0.0, -1.0));
+		float3 rim = smoothstep(1.0 - 2.0 * rimWidth, 1.0, SampleRingDistance);
+		rim *= lerp(1.0, pow(saturate(facingCenter), MagicBokehCrescentSharpness), crescent);
+		const float body = MagicBokehDiscFill * lerp(1.0, facingCenter, crescent * SampleRingDistance);
+		return lerp(1.0, body + MagicBokehRimBrightness * rim, MagicBokehIntensity);
 	}
 
 	struct CSIN 
@@ -705,7 +726,7 @@ namespace IgcsDOF
 			float3 sampleWeightSum = 1.0;
 			if(MagicBokehIntensity > 0.0)
 			{
-				const float magicWeight = magicBokehWeight(warpedUv, alignmentToUse);
+				const float3 magicWeight = magicBokehWeight(warpedUv, alignmentToUse);
 				result.rgb *= magicWeight;
 				sampleWeightSum = float3(SampleWeightR, SampleWeightG, SampleWeightB) * magicWeight;
 			}
@@ -910,6 +931,16 @@ namespace IgcsDOF
 			}
 		}
 
+
+		if(SessionState==2 && MagicBokehIntensity > 0.0 && !SCREENSHOT && MagicBokehShowGuide)
+		{
+			const float2 center = float2(MagicBokehCenterX, MagicBokehCenterY);
+			const float2 pixelsFromCenter = abs(texcoord - center) / BUFFER_PIXEL_SIZE;
+			const bool onCross = min(pixelsFromCenter.x, pixelsFromCenter.y) <= 1.5 && max(pixelsFromCenter.x, pixelsFromCenter.y) <= 22.0;
+			const bool onRing = abs(length(magicBokehFieldPosition(texcoord)) - MagicBokehCrescentRadius) <= 0.0025;
+			if(onRing) fragment = lerp(fragment, float3(0.55, 0.75, 1.0), 0.85);
+			if(onCross) fragment = lerp(fragment, float3(1.0, 0.85, 0.35), 0.95);
+		}
 
 		if(SessionState==2 && PetzvalBokehEnabled && !SCREENSHOT && PetzvalShowGuide)
 		{
