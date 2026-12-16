@@ -723,7 +723,7 @@ static void displaySettings(reshade::api::effect_runtime* runtime)
 								if(activePreset >= 0)
 								{
 									const auto& preset = DepthOfFieldController::MagicBokehPresets[activePreset];
-									ImGui::TextDisabled("To match the lens with a subject at 1 meter: horizontal FoV %.1f deg, focus delta +/- %.3f", preset.HorizontalFoV, preset.FocusDelta);
+									ImGui::TextDisabled("To match the lens with a subject at %.1f m: horizontal FoV %.1f deg, focus delta +/- %.3f", preset.SubjectDistance, preset.getHorizontalFoV(), preset.getFocusDelta());
 								}
 								float v = g_depthOfFieldController.getMagicBokehIntensity();
 								changed = ImGui::DragFloat("Magic bokeh intensity", &v, 0.001f, 0.0f, 1.0f, "%.3f");
