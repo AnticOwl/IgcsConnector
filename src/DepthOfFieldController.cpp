@@ -152,6 +152,7 @@ void DepthOfFieldController::writeVariableStateToShader(reshade::api::effect_run
 	setUniformFloatVariable(runtime, "MagicBokehCenterY", _magicBokehCenterY);
 	setUniformBoolVariable(runtime, "MagicBokehShowGuide", _magicBokehShowGuide);
 	setUniformFloatVariable(runtime, "SampleRingDistance", _sampleRingDistance);
+	setUniformFloat2Variable(runtime, "SampleDirection", _sampleDirection[0], _sampleDirection[1]);
 }
 
 
@@ -362,6 +363,9 @@ void DepthOfFieldController::performRenderFrameSetupWork()
 		_xAlignmentDelta = currentBlendFrameData.xAlignmentDelta;
 		_yAlignmentDelta = currentBlendFrameData.yAlignmentDelta;
 		_sampleRingDistance = currentBlendFrameData.ringDistance;
+		const float sampleRadius = sqrtf(currentBlendFrameData.xDelta * currentBlendFrameData.xDelta + currentBlendFrameData.yDelta * currentBlendFrameData.yDelta);
+		_sampleDirection[0] = sampleRadius > 0.0f ? currentBlendFrameData.xDelta / sampleRadius : 0.0f;
+		_sampleDirection[1] = sampleRadius > 0.0f ? -currentBlendFrameData.yDelta / sampleRadius : 0.0f;
 		_blendFactor = 1.0f / (static_cast<float>(_currentBlendFrame) + 1.0f);		// frame start at 0 so +1, to get 1/1=100% blend factor for first frame
 
 		//since the lerp blending implicitly already divides the sum by N, we must not do it again, so compensate

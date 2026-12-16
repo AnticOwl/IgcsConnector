@@ -429,6 +429,7 @@ private:
 	float _magicBokehCenterY = 0.5f;
 	bool _magicBokehShowGuide = false;
 	float _sampleRingDistance = 0.0f;	// for the shader, the ring distance of the sample to blend
+	float _sampleDirection[2] = {0.0f, 0.0f};
 
 	MagnifierSettings _magnificationSettings;
 
