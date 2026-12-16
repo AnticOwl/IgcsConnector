@@ -189,6 +189,100 @@ namespace IgcsDOF
 	uniform bool CateyeVignette <		
 		hidden=true;
 	> = false;
+	uniform float MagicBokehIntensity <
+		ui_label = "Magic Bokeh Intensity";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.0;
+	uniform float MagicBokehRimWidth <
+		ui_label = "Magic Bokeh Rim width";
+		ui_type = "drag";
+		ui_min = 0.01; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.12;
+	uniform float MagicBokehCrescent <
+		ui_label = "Magic Bokeh Crescent";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.95;
+	uniform float MagicBokehGlow <
+		ui_label = "Magic Bokeh Glow";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 0.25;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.0;
+	uniform float MagicBokehRimBrightness <
+		ui_label = "Magic bokeh rim brightness";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 20.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 6.0;
+	uniform float MagicBokehDiscFill <
+		ui_label = "Magic bokeh disc fill";
+		ui_type = "drag";
+		ui_min = 0.02; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.35;
+	uniform float MagicBokehCrescentSharpness <
+		ui_label = "Magic bokeh crescent sharpness";
+		ui_type = "drag";
+		ui_min = 0.5; ui_max = 10.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 3.0;
+	uniform float MagicBokehCrescentRadius <
+		ui_label = "Magic bokeh crescent radius";
+		ui_type = "drag";
+		ui_min = 0.01; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.3;
+	uniform float MagicBokehCrescentRotation <
+		ui_label = "Magic bokeh crescent rotation";
+		ui_type = "drag";
+		ui_min = -180.0; ui_max = 180.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.0;
+	uniform float MagicBokehRimColor <
+		ui_label = "Magic bokeh rim color";
+		ui_type = "drag";
+		ui_min = -1.0; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.0;
+	uniform float MagicBokehCenterX <
+		ui_label = "Magic bokeh optical center X";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.5;
+	uniform float MagicBokehCenterY <
+		ui_label = "Magic bokeh optical center Y";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.5;
+	uniform bool MagicBokehShowGuide <
+		hidden=true;
+	> = false;
+	uniform float SampleRingDistance <			// 0 for the sample in the center of the aperture, 1 for samples on the outermost ring, regardless of aperture shape
+		ui_label = "Ring distance of current sample";
+		ui_type = "drag";
+		ui_min = 0.0; ui_max = 1.0;
+		ui_step = 0.001;
+		hidden=true;
+	> = 0.0;
 	
 #ifdef IGCS_DOF_DEBUG
 	uniform bool DBBool1<
@@ -215,6 +309,13 @@ namespace IgcsDOF
 	texture texBlendAccumulate 		{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGBA32F; };
 	sampler SamplerBlendAccumulate	{ Texture = texBlendAccumulate; MagFilter = POINT; MinFilter = POINT; MipFilter = POINT; };
 	storage StorageBlendAccumulate  { Texture = texBlendAccumulate;  };
+
+	// Magic bokeh weights samples differently per pixel, so the sum of the weights has to be tracked per pixel and per channel. Green is stored in
+	// the alpha channel of texBlendAccumulate, red and blue are stored here. These are separate R32F textures as that's a format with guaranteed typed UAV load support.
+	texture texWeightAccumulateR	{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = R32F; };
+	storage StorageWeightAccumulateR { Texture = texWeightAccumulateR; };
+	texture texWeightAccumulateB	{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = R32F; };
+	storage StorageWeightAccumulateB { Texture = texWeightAccumulateB; };
 
 	texture texDisplay 		{ Width = BUFFER_WIDTH; Height = BUFFER_HEIGHT; Format = RGB10A2; };
 	sampler SamplerDisplay	{ Texture = texDisplay;  MagFilter = POINT; MinFilter = POINT; MipFilter = POINT;};
@@ -284,6 +385,39 @@ namespace IgcsDOF
 		return saturate((x - lo) / (hi - lo));
 	}
 
+	// Position relative to the magic bokeh optical center. The length is 0 at that center and 1 in the corners if the center is the center of the screen.
+	float2 CalculateMagicBokehFieldPosition(float2 uv)
+	{
+		float2 aspectRatio = float2(1.0, BUFFER_WIDTH * BUFFER_RCP_HEIGHT);
+		float2 position = (uv - float2(MagicBokehCenterX, MagicBokehCenterY)) * 2.0 / aspectRatio;
+		return position / length(rcp(aspectRatio));
+	}
+
+	// Mimics the bokeh of a lens which has one of its elements reversed: discs with a bright rim, which turns into a crescent facing the center of the image
+	// for discs further away from the center. Keep in sync with DepthOfFieldController::calculateMagicBokehWeight, which is used for the preview.
+	// Returns a weight per channel: with a rim color set, the rim has a different width for red and blue.
+	float3 CalculateMagicBokehWeight(float2 uv)
+	{
+		float2 positionFromCenter = CalculateMagicBokehFieldPosition(uv);
+		float distanceFromCenter = length(positionFromCenter);
+		float2 directionFromCenter = positionFromCenter / max(1e-6, distanceFromCenter);
+
+		// An out of focus point in the background ends up at -AlignmentDelta from its original position, so that's the side of the disc this sample contributes to.
+		// For the foreground it's the opposite side, which is correct as bokeh is inverted there.
+		float2 directionOnDisc = -AlignmentDelta.xy / max(1e-9, length(AlignmentDelta.xy));
+		float rotationSin, rotationCos;
+		sincos(radians(MagicBokehCrescentRotation), rotationSin, rotationCos);
+		directionOnDisc = float2(directionOnDisc.x * rotationCos - directionOnDisc.y * rotationSin, directionOnDisc.x * rotationSin + directionOnDisc.y * rotationCos);
+
+		float facingCenter = 0.5 - 0.5 * dot(directionOnDisc, directionFromCenter);	// 1: side facing the center, 0: side facing away from it
+		float crescent = MagicBokehCrescent * smoothstep(0.0, max(0.01, MagicBokehCrescentRadius), distanceFromCenter);
+		float3 rimWidth = MagicBokehRimWidth * (1.0 + 0.8 * MagicBokehRimColor * float3(1.0, 0.0, -1.0));
+		float3 rim = smoothstep(1.0 - 2.0 * rimWidth, 1.0, SampleRingDistance);
+		rim *= lerp(1.0, pow(saturate(facingCenter), MagicBokehCrescentSharpness), crescent);
+		float body = MagicBokehDiscFill * lerp(1.0, facingCenter, crescent * SampleRingDistance);
+		return lerp(1.0, body + MagicBokehRimBrightness * rim, MagicBokehIntensity);
+	}
+
 	struct CSIN 
 	{
 		uint3 groupthreadid     : SV_GroupThreadID;         
@@ -327,7 +461,9 @@ namespace IgcsDOF
 		{
 			//Stack frames
 			const float2 aspectRatio = float2(1, float(BUFFER_PIXEL_SIZE.y) / float(BUFFER_PIXEL_SIZE.x));
-			float2 uvToReadFrom = uv + AlignmentDelta.xy * aspectRatio;
+			// For the magic bokeh glow we misalign the samples from the outer rings a bit, so the in-focus areas get a soft halo around a sharp core.
+			float glowFactor = MagicBokehIntensity > 0.0 ? 1.0 + MagicBokehGlow * pow(saturate(SampleRingDistance), 4.0) : 1.0;
+			float2 uvToReadFrom = uv + AlignmentDelta.xy * glowFactor * aspectRatio;
 
 			bool isInside = all(saturate(uvToReadFrom - uvToReadFrom*uvToReadFrom));
 
@@ -335,6 +471,8 @@ namespace IgcsDOF
 			result.rgb = ReadHDRInput(uvToReadFrom);
 			result.rgb *= float3(SampleWeightR, SampleWeightG, SampleWeightB);
 			result.a = 1.0;
+
+			float3 sampleWeightSum = 1.0;
 
 			result.rgba = isInside ? result : 0.0;
 
@@ -346,6 +484,16 @@ namespace IgcsDOF
 
 			float distFromCenter = length(cateyeOffset);
 			cateyeOffset /= max(1e-6, distFromCenter);
+
+			[branch]
+			if(MagicBokehIntensity > 0.0)
+			{
+				float3 magicBokehWeight = CalculateMagicBokehWeight(uv);
+				result.rgb *= magicBokehWeight;
+				// the weights of the samples no longer add up to the same value for each pixel, so use the real weights to avoid exposure changes and tints across the image
+				sampleWeightSum = float3(SampleWeightR, SampleWeightG, SampleWeightB) * magicBokehWeight;
+			}
+			sampleWeightSum *= result.a;	// 0 if outside the framebuffer
 			
 			 // makes an area for falloff so we know where to apply the mask
             float catseyeFalloff = smoothstep(CateyeRadiusStart - 0.001, CateyeRadiusStart + 0.001, distFromCenter);
@@ -361,18 +509,24 @@ namespace IgcsDOF
             float cateyeMask = lerp(1.0, smoothstep(1.0, 0.98, length(normalizedOffset)), effectFactor); //tiny feather to avoid too harsh edges as cutting the neat bokeh sample pattern in half causes a jagged edge
 			
 			result.rgb *= cateyeMask;
-			result.a *= CateyeVignette ? 1 : cateyeMask; //if we want to produce vignetting, don't multiply alpha such that the resulting image is divided by the full framecount
+			sampleWeightSum *= CateyeVignette ? 1 : cateyeMask; //if we want to produce vignetting, don't multiply alpha such that the resulting image is divided by the full framecount
 			
 			if(BlendFactor < 0.75)
 			{
 				float4 prevAccumulator = tex2Dfetch(StorageBlendAccumulate, i.dispatchthreadid.xy);
-				result += prevAccumulator;
+				result.rgb += prevAccumulator.rgb;
+				sampleWeightSum.r += tex2Dfetch(StorageWeightAccumulateR, i.dispatchthreadid.xy).x;
+				sampleWeightSum.g += prevAccumulator.a;
+				sampleWeightSum.b += tex2Dfetch(StorageWeightAccumulateB, i.dispatchthreadid.xy).x;
 			}
+			result.a = sampleWeightSum.g;
 
 			tex2Dstore(StorageBlendAccumulate, i.dispatchthreadid.xy, result);
+			tex2Dstore(StorageWeightAccumulateR, i.dispatchthreadid.xy, sampleWeightSum.r);
+			tex2Dstore(StorageWeightAccumulateB, i.dispatchthreadid.xy, sampleWeightSum.b);
 
 			//We only need to update our output buffer when we changed the accumulator. This saves significant runtime overhead.			
-			result.rgb /= result.w; 
+			result.rgb /= max(1e-6, sampleWeightSum);
 			result.rgb = CorrectForWhiteAccentuation(result.rgb);
 			float3 dither = goldenDither(i.dispatchthreadid.xy);
 			dither *= 0.999; //slightly limit so we don't dither fully flat areas (which can happen with exactly +-0.5)
@@ -406,6 +560,16 @@ namespace IgcsDOF
 				float2 sourceCoord = ((texcoord - MagnificationLocationCenter) / MagnificationFactor) + MagnificationLocationCenter;
 				fragment = tex2Dlod(SamplerDisplay, float4(sourceCoord, 0, 0)).rgb;
 			}
+		}
+
+		if(SessionState==2 && MagicBokehShowGuide && MagicBokehIntensity > 0.0)
+		{
+			// cross at the optical center and a ring at the distance where the crescents are fully developed
+			float2 pixelsFromCenter = abs(texcoord - float2(MagicBokehCenterX, MagicBokehCenterY)) / BUFFER_PIXEL_SIZE;
+			bool isOnCross = min(pixelsFromCenter.x, pixelsFromCenter.y) <= 1.5 && max(pixelsFromCenter.x, pixelsFromCenter.y) <= 22.0;
+			bool isOnRing = abs(length(CalculateMagicBokehFieldPosition(texcoord)) - MagicBokehCrescentRadius) <= 0.0025;
+			fragment = isOnRing ? lerp(fragment, float3(0.55, 0.75, 1.0), 0.85) : fragment;
+			fragment = isOnCross ? lerp(fragment, float3(1.0, 0.85, 0.35), 0.95) : fragment;
 		}
 	}
 

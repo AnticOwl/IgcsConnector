@@ -59,6 +59,7 @@ class DepthOfFieldController
 		float yAlignmentDelta = 0.0f;
 
 		float sampleWeightRGB[3] = {1.0f, 1.0f, 1.0f};
+		float ringDistance = 0.0f;		// 0 is center, 1 is outermost ring
 	};
 
 	struct MagnifierSettings
@@ -172,6 +173,36 @@ public:
 	void setCatEyeRadiusEnd(float newValue) { _catEyeRadiusEnd = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
 	void setCatEyeBokehIntensity(float newValue) { _catEyeBokehIntensity = IGCS::Utils::clampEx(newValue, -1.0f, 1.0f); }
 	void setAddCatEyeVignette(bool newValue) { _addCatEyeVignette = newValue; }
+	void setMagicBokehIntensity(float newValue) { _magicBokehIntensity = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+	void setMagicBokehRimWidth(float newValue) { _magicBokehRimWidth = IGCS::Utils::clampEx(newValue, 0.01f, 1.0f); }
+	void setMagicBokehCrescent(float newValue) { _magicBokehCrescent = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+	void setMagicBokehGlow(float newValue) { _magicBokehGlow = IGCS::Utils::clampEx(newValue, 0.0f, 0.25f); }
+	void setMagicBokehRimBrightness(float newValue) { _magicBokehRimBrightness = IGCS::Utils::clampEx(newValue, 0.0f, 20.0f); }
+	void setMagicBokehDiscFill(float newValue) { _magicBokehDiscFill = IGCS::Utils::clampEx(newValue, 0.02f, 1.0f); }
+	void setMagicBokehCrescentSharpness(float newValue) { _magicBokehCrescentSharpness = IGCS::Utils::clampEx(newValue, 0.5f, 10.0f); }
+	void setMagicBokehCrescentRadius(float newValue) { _magicBokehCrescentRadius = IGCS::Utils::clampEx(newValue, 0.01f, 1.0f); }
+	void setMagicBokehCrescentRotation(float newValue) { _magicBokehCrescentRotation = IGCS::Utils::clampEx(newValue, -180.0f, 180.0f); }
+	void setMagicBokehRimColor(float newValue) { _magicBokehRimColor = IGCS::Utils::clampEx(newValue, -1.0f, 1.0f); }
+	void setMagicBokehCenterX(float newValue) { _magicBokehCenterX = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+	void setMagicBokehCenterY(float newValue) { _magicBokehCenterY = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
+	void setMagicBokehShowGuide(bool newValue) { _magicBokehShowGuide = newValue; }
+	/// <summary>
+	/// Resets the magic bokeh settings to their defaults, but leaves the intensity as-is
+	/// </summary>
+	void resetMagicBokehLook()
+	{
+		_magicBokehRimWidth = 0.12f;
+		_magicBokehCrescent = 0.95f;
+		_magicBokehGlow = 0.0f;
+		_magicBokehRimBrightness = 6.0f;
+		_magicBokehDiscFill = 0.35f;
+		_magicBokehCrescentSharpness = 3.0f;
+		_magicBokehCrescentRadius = 0.3f;
+		_magicBokehCrescentRotation = 0.0f;
+		_magicBokehRimColor = 0.0f;
+		_magicBokehCenterX = 0.5f;
+		_magicBokehCenterY = 0.5f;
+	}
 
 	void setQuality(int newValue)
 	{
@@ -265,6 +296,19 @@ public:
 	float getCatEyeRadiusEnd() { return _catEyeRadiusEnd; }
 	float getCatEyeBokehIntensity() { return _catEyeBokehIntensity; }
 	bool getAddCatEyeVignette() { return _addCatEyeVignette; }
+	float getMagicBokehIntensity() { return _magicBokehIntensity; }
+	float getMagicBokehRimWidth() { return _magicBokehRimWidth; }
+	float getMagicBokehCrescent() { return _magicBokehCrescent; }
+	float getMagicBokehGlow() { return _magicBokehGlow; }
+	float getMagicBokehRimBrightness() { return _magicBokehRimBrightness; }
+	float getMagicBokehDiscFill() { return _magicBokehDiscFill; }
+	float getMagicBokehCrescentSharpness() { return _magicBokehCrescentSharpness; }
+	float getMagicBokehCrescentRadius() { return _magicBokehCrescentRadius; }
+	float getMagicBokehCrescentRotation() { return _magicBokehCrescentRotation; }
+	float getMagicBokehRimColor() { return _magicBokehRimColor; }
+	float getMagicBokehCenterX() { return _magicBokehCenterX; }
+	float getMagicBokehCenterY() { return _magicBokehCenterY; }
+	bool getMagicBokehShowGuide() { return _magicBokehShowGuide; }
 
 	MagnifierSettings& getMagnifierSettings() { return _magnificationSettings; }				// this is a bit dirty...
 	ApertureShapeSettings& getApertureShapeSettings() { return _apertureShapeSettings; }		// same
@@ -331,6 +375,15 @@ private:
 	/// <returns></returns>
 	float calculateChannelDimFactor(float angleSegment, float segmentAngleMin, int numberOfSegments);
 
+	/// <summary>
+	/// Calculates the magic bokeh weight for a sample, for the shape preview. Mirrors CalculateMagicBokehWeight in IgcsDof.fx, for a location far from the screen center
+	/// </summary>
+	/// <param name="ringDistance">0 is center, 1 is outermost ring</param>
+	/// <param name="facingCenter">1 if the sample is on the side of the disc which faces the center of the screen, 0 if it's on the opposite side</param>
+	/// <param name="channel">0 is red, 1 is green, 2 is blue</param>
+	/// <returns></returns>
+	float calculateMagicBokehWeight(float ringDistance, float facingCenter, int channel) const;
+
 	bool isReshadeStateEmpty()
 	{
 		std::scoped_lock lock(_reshadeStateMutex);
@@ -362,6 +415,20 @@ private:
 	float _catEyeRadiusEnd = 0.7f;
 	float _catEyeBokehIntensity = 0.0f;
 	bool _addCatEyeVignette = false;
+	float _magicBokehIntensity = 0.0f;
+	float _magicBokehRimWidth = 0.12f;
+	float _magicBokehCrescent = 0.95f;
+	float _magicBokehGlow = 0.0f;
+	float _magicBokehRimBrightness = 6.0f;
+	float _magicBokehDiscFill = 0.35f;
+	float _magicBokehCrescentSharpness = 3.0f;
+	float _magicBokehCrescentRadius = 0.3f;
+	float _magicBokehCrescentRotation = 0.0f;
+	float _magicBokehRimColor = 0.0f;
+	float _magicBokehCenterX = 0.5f;
+	float _magicBokehCenterY = 0.5f;
+	bool _magicBokehShowGuide = false;
+	float _sampleRingDistance = 0.0f;	// for the shader, the ring distance of the sample to blend
 
 	MagnifierSettings _magnificationSettings;
 

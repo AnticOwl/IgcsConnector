@@ -137,6 +137,21 @@ void DepthOfFieldController::writeVariableStateToShader(reshade::api::effect_run
 	setUniformFloatVariable(runtime, "CateyeRadiusStart", _catEyeRadiusStart);
 	setUniformFloatVariable(runtime, "CateyeRadiusEnd", _catEyeRadiusEnd);
 	setUniformFloatVariable(runtime, "CateyeIntensity", _catEyeBokehIntensity);
+
+	setUniformFloatVariable(runtime, "MagicBokehIntensity", _magicBokehIntensity);
+	setUniformFloatVariable(runtime, "MagicBokehRimWidth", _magicBokehRimWidth);
+	setUniformFloatVariable(runtime, "MagicBokehCrescent", _magicBokehCrescent);
+	setUniformFloatVariable(runtime, "MagicBokehGlow", _magicBokehGlow);
+	setUniformFloatVariable(runtime, "MagicBokehRimBrightness", _magicBokehRimBrightness);
+	setUniformFloatVariable(runtime, "MagicBokehDiscFill", _magicBokehDiscFill);
+	setUniformFloatVariable(runtime, "MagicBokehCrescentSharpness", _magicBokehCrescentSharpness);
+	setUniformFloatVariable(runtime, "MagicBokehCrescentRadius", _magicBokehCrescentRadius);
+	setUniformFloatVariable(runtime, "MagicBokehCrescentRotation", _magicBokehCrescentRotation);
+	setUniformFloatVariable(runtime, "MagicBokehRimColor", _magicBokehRimColor);
+	setUniformFloatVariable(runtime, "MagicBokehCenterX", _magicBokehCenterX);
+	setUniformFloatVariable(runtime, "MagicBokehCenterY", _magicBokehCenterY);
+	setUniformBoolVariable(runtime, "MagicBokehShowGuide", _magicBokehShowGuide);
+	setUniformFloatVariable(runtime, "SampleRingDistance", _sampleRingDistance);
 }
 
 
@@ -166,6 +181,19 @@ void DepthOfFieldController::loadIniFileData(CDataFile& iniFile)
 	loadFloatFromIni(iniFile, "CatEyeRadiusStart", &_catEyeRadiusStart);
 	loadFloatFromIni(iniFile, "CatEyeRadiusEnd", &_catEyeRadiusEnd);
 	loadFloatFromIni(iniFile, "CatEyeBokehIntensity", &_catEyeBokehIntensity);
+	loadFloatFromIni(iniFile, "MagicBokehIntensity", &_magicBokehIntensity);
+	loadFloatFromIni(iniFile, "MagicBokehRimWidth", &_magicBokehRimWidth);
+	loadFloatFromIni(iniFile, "MagicBokehCrescent", &_magicBokehCrescent);
+	loadFloatFromIni(iniFile, "MagicBokehGlow", &_magicBokehGlow);
+	loadFloatFromIni(iniFile, "MagicBokehRimBrightness", &_magicBokehRimBrightness);
+	loadFloatFromIni(iniFile, "MagicBokehDiscFill", &_magicBokehDiscFill);
+	loadFloatFromIni(iniFile, "MagicBokehCrescentSharpness", &_magicBokehCrescentSharpness);
+	loadFloatFromIni(iniFile, "MagicBokehCrescentRadius", &_magicBokehCrescentRadius);
+	loadFloatFromIni(iniFile, "MagicBokehCrescentRotation", &_magicBokehCrescentRotation);
+	loadFloatFromIni(iniFile, "MagicBokehRimColor", &_magicBokehRimColor);
+	loadFloatFromIni(iniFile, "MagicBokehCenterX", &_magicBokehCenterX);
+	loadFloatFromIni(iniFile, "MagicBokehCenterY", &_magicBokehCenterY);
+	loadBoolFromIni(iniFile, "MagicBokehShowGuide", &_magicBokehShowGuide, false);
 
 	int intValueFromIni = 0;
 	loadIntFromIni(iniFile, "BlurType", &intValueFromIni);
@@ -203,6 +231,19 @@ void DepthOfFieldController::saveIniFileData(CDataFile& iniFile)
 	iniFile.SetFloat("CatEyeRadiusStart", _catEyeRadiusStart, "", "DepthOfField");
 	iniFile.SetFloat("CatEyeRadiusEnd", _catEyeRadiusEnd, "", "DepthOfField");
 	iniFile.SetFloat("CatEyeBokehIntensity", _catEyeBokehIntensity, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehIntensity", _magicBokehIntensity, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehRimWidth", _magicBokehRimWidth, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehCrescent", _magicBokehCrescent, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehGlow", _magicBokehGlow, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehRimBrightness", _magicBokehRimBrightness, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehDiscFill", _magicBokehDiscFill, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehCrescentSharpness", _magicBokehCrescentSharpness, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehCrescentRadius", _magicBokehCrescentRadius, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehCrescentRotation", _magicBokehCrescentRotation, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehRimColor", _magicBokehRimColor, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehCenterX", _magicBokehCenterX, "", "DepthOfField");
+	iniFile.SetFloat("MagicBokehCenterY", _magicBokehCenterY, "", "DepthOfField");
+	iniFile.SetBool("MagicBokehShowGuide", _magicBokehShowGuide, "", "DepthOfField");
 }
 
 
@@ -320,6 +361,7 @@ void DepthOfFieldController::performRenderFrameSetupWork()
 		const auto& currentBlendFrameData = _cameraSteps[_currentBlendFrame];
 		_xAlignmentDelta = currentBlendFrameData.xAlignmentDelta;
 		_yAlignmentDelta = currentBlendFrameData.yAlignmentDelta;
+		_sampleRingDistance = currentBlendFrameData.ringDistance;
 		_blendFactor = 1.0f / (static_cast<float>(_currentBlendFrame) + 1.0f);		// frame start at 0 so +1, to get 1/1=100% blend factor for first frame
 
 		//since the lerp blending implicitly already divides the sum by N, we must not do it again, so compensate
@@ -584,6 +626,7 @@ void DepthOfFieldController::createCircleDoFPoints()
 			const float yDelta = maxBokehRadius * y;
 
 			CameraLocation sample = {xDelta, yDelta, x * -focusDeltaHalf, y * focusDeltaHalf, 1.0f, 1.0f, 1.0f};	
+			sample.ringDistance = ringDistance;
 			applySphericalAberration(ringDistance, sample);
 			// angle 0 is on the right of the circle but we want it to be up top, so we subtract 1/2pi from it so the angle for the color is transposed 90 degrees.
 			applyFringe(ringDistance, fmod((angle-(6.28318530717958f / 4.0f)) + 6.28318530717958f, 6.28318530717958f), sample);
@@ -661,6 +704,7 @@ void DepthOfFieldController::createApertureShapedDoFPoints()
 				const float xDelta = maxBokehRadius * x;
 				const float yDelta = maxBokehRadius * y;
 				CameraLocation sample = {xDelta, yDelta, x * -focusDeltaHalf, y * focusDeltaHalf, 1.0f, 1.0f, 1.0f};	
+				sample.ringDistance = ringDistance;		// follows the aperture shape, so the magic bokeh rim does too
 				applySphericalAberration(radiusNormalized, sample);	
 				applyFringe(ringDistance, pointAngleForFringe, sample);
 				_cameraSteps.push_back(sample);
@@ -809,6 +853,21 @@ void DepthOfFieldController::migrateReshadeState(reshade::api::effect_runtime* r
 }
 
 
+float DepthOfFieldController::calculateMagicBokehWeight(float ringDistance, float facingCenter, int channel) const
+{
+	if(_magicBokehIntensity <= 0.0f)
+	{
+		return 1.0f;
+	}
+	const float rimWidth = _magicBokehRimWidth * (1.0f + 0.8f * _magicBokehRimColor * (float)(1 - channel));	// red: wider, green: as-is, blue: narrower
+	const float rimStart = 1.0f - 2.0f * rimWidth;
+	const float rimFactor = IGCS::Utils::clampEx((ringDistance - rimStart) / (1.0f - rimStart), 0.0f, 1.0f);
+	const float rim = rimFactor * rimFactor * (3.0f - 2.0f * rimFactor) * IGCS::Utils::lerp(1.0f, std::pow(facingCenter, _magicBokehCrescentSharpness), _magicBokehCrescent);
+	const float body = _magicBokehDiscFill * IGCS::Utils::lerp(1.0f, facingCenter, _magicBokehCrescent * ringDistance);
+	return IGCS::Utils::lerp(1.0f, body + _magicBokehRimBrightness * rim, _magicBokehIntensity);
+}
+
+
 void DepthOfFieldController::drawShape(ImDrawList* drawList, ImVec2 topLeftScreenCoord, float canvasWidthHeight)
 {
 	if(_cameraSteps.size()<=0)
@@ -825,17 +884,26 @@ void DepthOfFieldController::drawShape(ImDrawList* drawList, ImVec2 topLeftScree
 	//aberration weights are normalized to sum up to 1, meaning if inner samples are weighted < 1, outer samples must be weighted > 1
 	//but since we can't display values > 1, we need to figure out the maximum value. As we might have shuffled them for random order rendering
 	//we can't just take the busy bokeh factor of innermost or outermost ring.
+	// Magic bokeh differs per location on the screen. We show the shape for a highlight at the bottom center of the screen, so the side facing the center is up.
+	const float crescentRotation = IGCS::Utils::degreesToRadians(_magicBokehCrescentRotation);
+	const auto getMagicBokehWeight = [this, crescentRotation](const CameraLocation& step, int channel)
+	{
+		const float length = sqrtf(step.xDelta * step.xDelta + step.yDelta * step.yDelta);
+		const float facingCenter = length < FLT_EPSILON ? 0.5f : 0.5f + 0.5f * ((step.yDelta * cosf(crescentRotation) - step.xDelta * sinf(crescentRotation)) / length);
+		return calculateMagicBokehWeight(step.ringDistance, IGCS::Utils::clampEx(facingCenter, 0.0f, 1.0f), channel);
+	};
 	float maxChannel = 0.0f; //scale all channels by the same amount
 	for(const auto& step : _cameraSteps)
 	{
-		maxChannel = std::max(maxChannel, step.sampleWeightRGB[0]);
-		maxChannel = std::max(maxChannel, step.sampleWeightRGB[1]);
-		maxChannel = std::max(maxChannel, step.sampleWeightRGB[2]);
+		maxChannel = std::max(maxChannel, step.sampleWeightRGB[0] * getMagicBokehWeight(step, 0));
+		maxChannel = std::max(maxChannel, step.sampleWeightRGB[1] * getMagicBokehWeight(step, 1));
+		maxChannel = std::max(maxChannel, step.sampleWeightRGB[2] * getMagicBokehWeight(step, 2));
 	}
 
 	for(const auto& step : _cameraSteps)
 	{
-		ImColor dotColor = ImColor(step.sampleWeightRGB[0] / maxChannel, step.sampleWeightRGB[1] / maxChannel, step.sampleWeightRGB[2] / maxChannel);
+		ImColor dotColor = ImColor(step.sampleWeightRGB[0] * getMagicBokehWeight(step, 0) / maxChannel, step.sampleWeightRGB[1] * getMagicBokehWeight(step, 1) / maxChannel,
+									step.sampleWeightRGB[2] * getMagicBokehWeight(step, 2) / maxChannel);
 		// our (0,0) for rendering is top left, however the (0, 0) for the canvas is bottom left.
 		drawList->AddCircleFilled(ImVec2(x + ((step.xDelta / maxBokehRadius) * maxRadius), y - ((step.yDelta / maxBokehRadius) * maxRadius)), 1.5f, dotColor);
 	}
