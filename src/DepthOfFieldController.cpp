@@ -857,6 +857,50 @@ void DepthOfFieldController::migrateReshadeState(reshade::api::effect_runtime* r
 }
 
 
+void DepthOfFieldController::applyMagicBokehPreset(int presetIndex)
+{
+	if(presetIndex < 0 || presetIndex >= (int)std::size(MagicBokehPresets))
+	{
+		return;
+	}
+	// the optical center depends on the composition of the shot, so a preset leaves it as-is.
+	const float centerX = _magicBokehCenterX;
+	const float centerY = _magicBokehCenterY;
+	resetMagicBokehLook();
+	_magicBokehCenterX = centerX;
+	_magicBokehCenterY = centerY;
+
+	const MagicBokehPreset& preset = MagicBokehPresets[presetIndex];
+	_magicBokehIntensity = preset.Intensity;
+	_magicBokehRimWidth = preset.RimWidth;
+	_magicBokehCrescent = preset.Crescent;
+	_magicBokehCrescentRadius = preset.CrescentRadius;
+	_magicBokehGlow = preset.Glow;
+}
+
+
+int DepthOfFieldController::getActiveMagicBokehPreset() const
+{
+	const auto isSame = [](float a, float b) { return fabsf(a - b) < 0.0005f; };
+	// settings which aren't part of a preset have to be at their defaults, see resetMagicBokehLook
+	if(!isSame(_magicBokehRimBrightness, 6.0f) || !isSame(_magicBokehDiscFill, 0.35f) || !isSame(_magicBokehCrescentSharpness, 3.0f) ||
+	   !isSame(_magicBokehCrescentRotation, 0.0f) || !isSame(_magicBokehRimColor, 0.0f))
+	{
+		return -1;
+	}
+	for(int i = 0; i < (int)std::size(MagicBokehPresets); i++)
+	{
+		const MagicBokehPreset& preset = MagicBokehPresets[i];
+		if(isSame(_magicBokehIntensity, preset.Intensity) && isSame(_magicBokehRimWidth, preset.RimWidth) && isSame(_magicBokehCrescent, preset.Crescent) &&
+		   isSame(_magicBokehCrescentRadius, preset.CrescentRadius) && isSame(_magicBokehGlow, preset.Glow))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+
 float DepthOfFieldController::calculateMagicBokehWeight(float ringDistance, float facingCenter, int channel) const
 {
 	if(_magicBokehIntensity <= 0.0f)

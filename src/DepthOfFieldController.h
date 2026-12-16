@@ -79,6 +79,26 @@ class DepthOfFieldController
 		float RoundFactor = 0.25f;
 	};
 
+	// Starting points for the magic bokeh look. The look values are estimates of these lenses with a reversed element, not measurements.
+	// The field of view and focus delta are calculated: full frame, wide open, subject at 1 meter. They're shown as a hint and aren't applied.
+	struct MagicBokehPreset
+	{
+		const char* Name;
+		float Intensity;
+		float RimWidth;
+		float Crescent;
+		float CrescentRadius;
+		float Glow;
+		float HorizontalFoV;
+		float FocusDelta;
+	};
+	static constexpr MagicBokehPreset MagicBokehPresets[] =
+	{
+		{"Helios 44-2 58mm f/2",			1.0f, 0.15f, 0.95f, 0.3f, 0.10f, 34.5f, 0.050f},
+		{"Nikon AF 50mm f/1.8",				0.8f, 0.10f, 0.85f, 0.4f, 0.06f, 39.6f, 0.041f},
+		{"CZJ Flektogon 35mm f/2.4",		0.5f, 0.12f, 0.60f, 0.7f, 0.03f, 54.4f, 0.015f},
+	};
+
 public:
 	DepthOfFieldController(CameraToolsConnector& connector);
 	~DepthOfFieldController() = default;
@@ -309,6 +329,9 @@ public:
 	float getMagicBokehCenterX() { return _magicBokehCenterX; }
 	float getMagicBokehCenterY() { return _magicBokehCenterY; }
 	bool getMagicBokehShowGuide() { return _magicBokehShowGuide; }
+	void applyMagicBokehPreset(int presetIndex);
+	// Returns the index in MagicBokehPresets of the preset which matches the current settings, or -1 if there's none
+	int getActiveMagicBokehPreset() const;
 
 	MagnifierSettings& getMagnifierSettings() { return _magnificationSettings; }				// this is a bit dirty...
 	ApertureShapeSettings& getApertureShapeSettings() { return _apertureShapeSettings; }		// same
