@@ -33,6 +33,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <functional>
 #include <imgui.h>
 #include <mutex>
@@ -80,8 +81,8 @@ class DepthOfFieldController
 	};
 
 public:
-	// Starting points for the magic bokeh look. The look values are estimates of these lenses with a reversed element, not measurements.
-	// The field of view and focus delta are calculated: full frame, wide open, subject at 1 meter. They're shown as a hint and aren't applied.
+	// Starting points for the magic bokeh look. The look values are estimates of these lenses with a reversed element, based on their design and
+	// documented bokeh. They're not measurements. The focal length, f-number and subject distance are only used to calculate the hint in the UI.
 	struct MagicBokehPreset
 	{
 		const char* Name;
@@ -90,15 +91,27 @@ public:
 		float Crescent;
 		float CrescentRadius;
 		float Glow;
-		float HorizontalFoV;
-		float FocusDelta;
+		float FocalLength;		// in mm
+		float FNumber;
+		float SubjectDistance;	// in meters, 1 or the closest distance the lens can focus at if that's further away.
+
+		// Horizontal field of view in degrees, on a full frame (36mm wide) sensor
+		float getHorizontalFoV() const { return 2.0f * atanf(18.0f / FocalLength) * 57.29578f; }
+		// Diameter of the blur disc of a point at infinity when the subject is in focus (thin lens), as a fraction of the image width. This is equal to the focus delta.
+		float getFocusDelta() const { return (FocalLength * FocalLength) / (FNumber * (SubjectDistance * 1000.0f - FocalLength)) / 36.0f; }
 	};
 	static constexpr MagicBokehPreset MagicBokehPresets[] =
 	{
-		{"Helios 44-2 58mm f/2",			1.0f, 0.15f, 0.95f, 0.3f, 0.10f, 34.5f, 0.050f},
-		{"Nikon AF 50mm f/1.8",				0.8f, 0.10f, 0.85f, 0.4f, 0.06f, 39.6f, 0.041f},
-		{"Nikon AF 85mm f/1.8",				0.85f, 0.12f, 0.75f, 0.5f, 0.04f, 23.9f, 0.122f},
-		{"CZJ Flektogon 35mm f/2.4",		0.5f, 0.12f, 0.60f, 0.7f, 0.03f, 54.4f, 0.015f},
+		{"Helios 44-2 58mm f/2",                1.00f, 0.15f, 0.95f, 0.30f, 0.10f,  58.0f, 2.0f, 1.0f},
+		{"Nikon AF 50mm f/1.8",                 0.80f, 0.10f, 0.85f, 0.40f, 0.06f,  50.0f, 1.8f, 1.0f},
+		{"Nikon AF 85mm f/1.8",                 0.85f, 0.12f, 0.75f, 0.50f, 0.04f,  85.0f, 1.8f, 1.0f},
+		{"CZJ Flektogon 35mm f/2.4",            0.50f, 0.12f, 0.60f, 0.70f, 0.03f,  35.0f, 2.4f, 1.0f},
+		{"Meyer-Optik Trioplan 100mm f/2.8",    1.00f, 0.10f, 0.30f, 0.80f, 0.06f, 100.0f, 2.8f, 1.1f},
+		{"Contax G Sonnar 90mm f/2.8",          0.45f, 0.12f, 0.55f, 0.70f, 0.02f,  90.0f, 2.8f, 1.0f},
+		{"Zeiss HFT Distagon 35mm f/1.4 QBM",   0.70f, 0.12f, 0.90f, 0.35f, 0.06f,  35.0f, 1.4f, 1.0f},
+		{"Pentacon 135mm f/2.8",                0.65f, 0.15f, 0.50f, 0.80f, 0.03f, 135.0f, 2.8f, 1.5f},
+		{"Super-Takumar 50mm f/1.4",            0.90f, 0.14f, 0.85f, 0.40f, 0.10f,  50.0f, 1.4f, 1.0f},
+		{"Leica Summicron-M 35mm f/2 ASPH",     0.40f, 0.10f, 0.65f, 0.60f, 0.01f,  35.0f, 2.0f, 1.0f},
 	};
 
 	DepthOfFieldController(CameraToolsConnector& connector);
