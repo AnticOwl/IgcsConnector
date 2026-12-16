@@ -424,6 +424,7 @@ private:
 	float _yAlignmentDelta = 0.0f;
 	float _tiltPassSign = 1.0f;
 	float _sampleRingDistance = 0.0f;
+	float _sampleDirection[2] = {0.0f, 0.0f};
 	float _highlightBoostFactor = 0.9f;
 	float _highlightGammaFactor = 2.2f;
 	float _sphericalAberrationDimFactor = 0.5f;

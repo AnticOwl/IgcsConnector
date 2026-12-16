@@ -163,6 +163,7 @@ void DepthOfFieldController::writeVariableStateToShader(reshade::api::effect_run
 		setUniformFloatVariable(runtime, "MagicBokehCenterY", _magicBokehCenterY);
 		setUniformBoolVariable(runtime, "MagicBokehShowGuide", _magicBokehShowGuide);
 		setUniformFloatVariable(runtime, "SampleRingDistance", _sampleRingDistance);
+		setUniformFloat2Variable(runtime, "SampleDirection", _sampleDirection[0], _sampleDirection[1]);
 	setUniformFloatVariable(runtime, "HighlightBoost", _highlightBoostFactor);
 
 	setUniformFloatVariable(runtime, "SampleWeightR", _sampleWeightRGB[0]);
@@ -528,6 +529,9 @@ void DepthOfFieldController::performRenderFrameSetupWork()
 		_yAlignmentDelta = currentBlendFrameData.yAlignmentDelta;
 		_tiltPassSign = currentBlendFrameData.tiltPassSign;
 		_sampleRingDistance = currentBlendFrameData.ringDistance;
+		const float sampleRadius = sqrtf(currentBlendFrameData.xDelta * currentBlendFrameData.xDelta + currentBlendFrameData.yDelta * currentBlendFrameData.yDelta);
+		_sampleDirection[0] = sampleRadius > 0.0f ? currentBlendFrameData.xDelta / sampleRadius : 0.0f;
+		_sampleDirection[1] = sampleRadius > 0.0f ? -currentBlendFrameData.yDelta / sampleRadius : 0.0f;
 		_blendFactor = 1.0f / (static_cast<float>(_currentBlendFrame) + 1.0f);
 
 		const float numSamples = static_cast<float>(_cameraSteps.size());

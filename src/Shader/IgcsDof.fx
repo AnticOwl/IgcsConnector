@@ -113,6 +113,8 @@ namespace IgcsDOF
 	uniform bool MagicBokehShowGuide < hidden=true; > = false;
 	// 0 for the sample in the center of the aperture, 1 for samples on the outermost ring, regardless of aperture shape.
 	uniform float SampleRingDistance < hidden=true; > = 0.0;
+	// Normalized side of the aperture the current sample is on, in screen space. (0, 0) for the center.
+	uniform float2 SampleDirection < hidden=true; > = float2(0.0, 0.0);
 
 	uniform bool LensDistortionEnabled < hidden=true; > = false;
 
@@ -644,7 +646,8 @@ namespace IgcsDOF
 
 		// An out of focus background point ends up at -alignment from its original position, so that's the side of the disc this
 		// sample contributes to. For the foreground it's the opposite side, as the bokeh is inverted there.
-		float2 directionOnDisc = -alignment / max(1e-9, length(alignment));
+		float alignmentLength = length(alignment);
+		float2 directionOnDisc = alignmentLength > 1e-9 ? -alignment / alignmentLength : SampleDirection;	// no alignment if the focus is at infinity (FocusDelta is 0)
 		const float rotationRadians = radians(MagicBokehCrescentRotation);
 		const float c = cos(rotationRadians);
 		const float s = sin(rotationRadians);
