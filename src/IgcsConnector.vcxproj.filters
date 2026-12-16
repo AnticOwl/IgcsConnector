@@ -55,6 +55,9 @@
     <ClInclude Include="DepthOfFieldController.h">
       <Filter>Include</Filter>
     </ClInclude>
+    <ClInclude Include="LensCalculator.h">
+      <Filter>Include</Filter>
+    </ClInclude>
     <ClInclude Include="CDataFile.h">
       <Filter>Include</Filter>
     </ClInclude>

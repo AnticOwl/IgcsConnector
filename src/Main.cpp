@@ -43,6 +43,7 @@
 #include <string>
 
 #include "CameraToolsData.h"
+#include "LensCalculator.h"
 #include "CDataFile.h"
 #include "DepthOfFieldController.h"
 #include "ScreenshotController.h"
@@ -577,6 +578,101 @@ static void displaySettings(reshade::api::effect_runtime* runtime)
 							{
 								g_depthOfFieldController.setXFocusDelta(runtime, focusDelta);
 							}
+							if(ImGui::CollapsingHeader("Lens calculator", ImGuiTreeNodeFlags_DefaultOpen))
+							{
+								float centimetersPerUnit = g_depthOfFieldController.getCentimetersPerUnit();
+								static const float unitScales[] = { 1.0f, 2.0f, 2.54f, 100.0f };
+								int unitScaleIndex = (int)std::size(unitScales);	// custom
+								for(int i = 0; i < (int)std::size(unitScales); i++)
+								{
+									unitScaleIndex = fabsf(unitScales[i] - centimetersPerUnit) < 0.0005f ? i : unitScaleIndex;
+								}
+								changed = ImGui::Combo("Game unit", &unitScaleIndex, "1 cm (Unreal Engine 4/5)\0" "2 cm (some Unreal Engine 3 games)\0" "1 inch (Source, id Tech)\0" "1 meter (Unity, CryEngine, many others)\0" "Custom\0\0");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+								{
+									ImGui::SetTooltip("The size of 1 unit in the game world. If you don't know it, focus on a character and pick\nthe one for which the subject distance below looks right.");
+								}
+								if(changed && unitScaleIndex < (int)std::size(unitScales))
+								{
+									g_depthOfFieldController.setCentimetersPerUnit(unitScales[unitScaleIndex]);
+								}
+								changed = ImGui::DragFloat("Centimeters per game unit", &centimetersPerUnit, 0.01f, 0.01f, 1000.0f, "%.2f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+								{
+									ImGui::SetTooltip("Fine-tune this till the subject distance below is right.");
+								}
+								if(changed)
+								{
+									g_depthOfFieldController.setCentimetersPerUnit(centimetersPerUnit);
+								}
+								int fovType = g_depthOfFieldController.getFoVIsVertical() ? 1 : 0;
+								changed = ImGui::Combo("Field of view type", &fovType, "Horizontal\0Vertical\0\0");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+								{
+									ImGui::SetTooltip("Whether the field of view reported by the camera tools is horizontal or vertical. This differs per game.");
+								}
+								if(changed)
+								{
+									g_depthOfFieldController.setFoVIsVertical(fovType == 1);
+								}
+								float lensFNumber = g_depthOfFieldController.getLensFNumber();
+								changed = ImGui::DragFloat("Lens f-number", &lensFNumber, 0.01f, 0.7f, 32.0f, "f/%.2f");
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+								{
+									ImGui::SetTooltip("The f-number of the lens to mimic. Selecting a magic bokeh lens preset sets this to the widest aperture of that lens.");
+								}
+								if(changed)
+								{
+									g_depthOfFieldController.setLensFNumber(lensFNumber);
+								}
+
+								uint32_t screenWidth = 0, screenHeight = 0;
+								runtime->get_screenshot_width_and_height(&screenWidth, &screenHeight);
+								const float lensAspectRatio = screenHeight > 0 ? (float)screenWidth / (float)screenHeight : 16.0f / 9.0f;
+								const IGCS::LensCalculator lensCalculator(cameraData->fov, g_depthOfFieldController.getFoVIsVertical(), lensAspectRatio, g_depthOfFieldController.getCentimetersPerUnit());
+								if(cameraData->fov > 0.0f && cameraData->fov < 179.0f && lensCalculator.isValid())
+								{
+									const float currentBokehSize = g_depthOfFieldController.getMaxBokehSize();
+									const float currentFocusDelta = g_depthOfFieldController.getXFocusDelta();
+									ImGui::Text("Lens: %.0f mm (full frame), horizontal FoV %.1f deg", lensCalculator.getFocalLengthInMm(), lensCalculator.getHorizontalFoVDegrees());
+									ImGui::Text("Current bokeh size equals f/%.2f", lensCalculator.getFNumberForBokehSize(currentBokehSize));
+									const float subjectDistance = lensCalculator.getSubjectDistance(currentBokehSize, currentFocusDelta);
+									if(subjectDistance > 0.0f)
+									{
+										float nearLimit = 0.0f, farLimit = 0.0f;
+										lensCalculator.getSharpRange(currentBokehSize, currentFocusDelta, nearLimit, farLimit);
+										ImGui::Text("Subject distance: %.2f m", subjectDistance);
+										if(farLimit > 0.0f)
+										{
+											ImGui::Text("Sharp from %.2f m to %.2f m", nearLimit, farLimit);
+										}
+										else
+										{
+											ImGui::Text("Sharp from %.2f m to infinity", nearLimit);
+										}
+									}
+									else
+									{
+										ImGui::TextDisabled("Subject distance: set the focus first");
+									}
+									const float lensBokehSize = lensCalculator.getBokehSizeForFNumber(g_depthOfFieldController.getLensFNumber());
+									if(ImGui::Button("Set bokeh size for this lens"))
+									{
+										g_depthOfFieldController.setMaxBokehSize(runtime, lensBokehSize);
+									}
+									if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+									{
+										ImGui::SetTooltip("Sets 'Max. bokeh size' to the aperture diameter of a lens with the field of view of the game camera and the\nf-number above. The focus stays on your subject.");
+									}
+									ImGui::SameLine();
+									ImGui::Text("(%.4f)", lensBokehSize);
+								}
+								else
+								{
+									ImGui::TextDisabled("The camera tools don't report a usable field of view");
+								}
+							}
+
 							int frameWaitType = (int)g_depthOfFieldController.getFrameWaitType();
 							changed = ImGui::Combo("Frame wait type", &frameWaitType, "Fast\0Classic (slower)\0\0");
 							if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
