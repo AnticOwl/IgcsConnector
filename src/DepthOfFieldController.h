@@ -79,6 +79,7 @@ class DepthOfFieldController
 		float RoundFactor = 0.25f;
 	};
 
+public:
 	// Starting points for the magic bokeh look. The look values are estimates of these lenses with a reversed element, not measurements.
 	// The field of view and focus delta are calculated: full frame, wide open, subject at 1 meter. They're shown as a hint and aren't applied.
 	struct MagicBokehPreset
@@ -99,7 +100,6 @@ class DepthOfFieldController
 		{"CZJ Flektogon 35mm f/2.4",		0.5f, 0.12f, 0.60f, 0.7f, 0.03f, 54.4f, 0.015f},
 	};
 
-public:
 	DepthOfFieldController(CameraToolsConnector& connector);
 	~DepthOfFieldController() = default;
 
