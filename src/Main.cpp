@@ -702,6 +702,29 @@ static void displaySettings(reshade::api::effect_runtime* runtime)
 
 							ImGui::SeparatorText("Magic Bokeh");
 							{
+								const int activePreset = g_depthOfFieldController.getActiveMagicBokehPreset();
+								const char* activePresetName = activePreset < 0 ? "Custom" : DepthOfFieldController::MagicBokehPresets[activePreset].Name;
+								if(ImGui::BeginCombo("Magic bokeh lens preset", activePresetName))
+								{
+									for(int presetIndex = 0; presetIndex < (int)std::size(DepthOfFieldController::MagicBokehPresets); presetIndex++)
+									{
+										if(ImGui::Selectable(DepthOfFieldController::MagicBokehPresets[presetIndex].Name, presetIndex == activePreset))
+										{
+											g_depthOfFieldController.applyMagicBokehPreset(presetIndex);
+											saveIniFile();
+										}
+									}
+									ImGui::EndCombo();
+								}
+								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+								{
+									ImGui::SetTooltip("Estimates of how these lenses could look with a reversed element.\nSelecting one replaces the magic bokeh settings, except the optical center.\nThe focus, bokeh size and field of view aren't changed.");
+								}
+								if(activePreset >= 0)
+								{
+									const auto& preset = DepthOfFieldController::MagicBokehPresets[activePreset];
+									ImGui::TextDisabled("To match the lens with a subject at 1 meter: horizontal FoV %.1f deg, focus delta +/- %.3f", preset.HorizontalFoV, preset.FocusDelta);
+								}
 								float v = g_depthOfFieldController.getMagicBokehIntensity();
 								changed = ImGui::DragFloat("Magic bokeh intensity", &v, 0.001f, 0.0f, 1.0f, "%.3f");
 								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("Mimics a vintage lens which has one of its elements reversed:\ndiscs get a bright rim, which becomes a crescent facing the center of the screen.\nZero means no magic bokeh. Works best with a low 'Spherical aberration dim factor'.");
