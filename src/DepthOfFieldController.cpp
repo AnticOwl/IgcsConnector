@@ -249,6 +249,11 @@ void DepthOfFieldController::loadIniFileData(CDataFile& iniFile)
 		loadFloatFromIni(iniFile, "MagicBokehCenterX", &_magicBokehCenterX);
 		loadFloatFromIni(iniFile, "MagicBokehCenterY", &_magicBokehCenterY);
 		loadBoolFromIni(iniFile, "MagicBokehShowGuide", &_magicBokehShowGuide, false);
+		loadFloatFromIni(iniFile, "LensFNumber", &_lensFNumber);
+		loadFloatFromIni(iniFile, "CentimetersPerUnit", &_centimetersPerUnit);
+		loadBoolFromIni(iniFile, "FoVIsVertical", &_fovIsVertical, false);
+		setLensFNumber(_lensFNumber);
+		setCentimetersPerUnit(_centimetersPerUnit);
 	loadBoolFromIni(iniFile, "VignettingEnabled", &_vignettingEnabled, false);
 	loadFloatFromIni(iniFile, "VignettingStart", &_vignettingStart);
 	loadFloatFromIni(iniFile, "VignettingEnd", &_vignettingEnd);
@@ -390,6 +395,9 @@ void DepthOfFieldController::saveIniFileData(CDataFile& iniFile)
 		iniFile.SetFloat("MagicBokehCenterX", _magicBokehCenterX, "", "DepthOfField");
 		iniFile.SetFloat("MagicBokehCenterY", _magicBokehCenterY, "", "DepthOfField");
 		iniFile.SetBool("MagicBokehShowGuide", _magicBokehShowGuide, "", "DepthOfField");
+		iniFile.SetFloat("LensFNumber", _lensFNumber, "", "DepthOfField");
+		iniFile.SetFloat("CentimetersPerUnit", _centimetersPerUnit, "", "DepthOfField");
+		iniFile.SetBool("FoVIsVertical", _fovIsVertical, "", "DepthOfField");
 	iniFile.SetBool("VignettingEnabled", _vignettingEnabled, "", "DepthOfField");
 	iniFile.SetFloat("VignettingStart", _vignettingStart, "", "DepthOfField");
 	iniFile.SetFloat("VignettingEnd", _vignettingEnd, "", "DepthOfField");
@@ -1037,6 +1045,7 @@ void DepthOfFieldController::applyMagicBokehPreset(int presetIndex)
 	_magicBokehCrescent = preset.Crescent;
 	_magicBokehCrescentRadius = preset.CrescentRadius;
 	_magicBokehGlow = preset.Glow;
+	_lensFNumber = preset.FNumber;
 }
 
 

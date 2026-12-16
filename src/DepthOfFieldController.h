@@ -95,8 +95,8 @@ public:
 
 		// Horizontal field of view in degrees, on a full frame (36mm wide) sensor
 		float getHorizontalFoV() const { return 2.0f * atanf(18.0f / FocalLength) * 57.29578f; }
-		// Diameter of the blur disc of a point at infinity when the subject is in focus (thin lens), as a fraction of the image width. This is equal to the focus delta.
-		float getFocusDelta() const { return (FocalLength * FocalLength) / (FNumber * (SubjectDistance * 1000.0f - FocalLength)) / 36.0f; }
+		// Diameter of the blur disc of a point at infinity when the subject is in focus, as a fraction of the image width. This is equal to the focus delta.
+		float getFocusDelta() const { return (FocalLength * FocalLength / FNumber) / (36.0f * SubjectDistance * 1000.0f); }
 	};
 	static constexpr MagicBokehPreset MagicBokehPresets[] =
 	{
@@ -239,6 +239,9 @@ public:
 		void setMagicBokehCenterX(float newValue) { _magicBokehCenterX = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
 		void setMagicBokehCenterY(float newValue) { _magicBokehCenterY = IGCS::Utils::clampEx(newValue, 0.0f, 1.0f); }
 		void setMagicBokehShowGuide(bool newValue) { _magicBokehShowGuide = newValue; }
+		void setLensFNumber(float newValue) { _lensFNumber = IGCS::Utils::clampEx(newValue, 0.7f, 32.0f); }
+		void setCentimetersPerUnit(float newValue) { _centimetersPerUnit = IGCS::Utils::clampEx(newValue, 0.01f, 1000.0f); }
+		void setFoVIsVertical(bool newValue) { _fovIsVertical = newValue; }
 		// Resets the look to the defaults, but leaves the intensity as-is
 		void resetMagicBokehLook()
 		{
@@ -381,6 +384,9 @@ public:
 		float getMagicBokehCenterX() { return _magicBokehCenterX; }
 		float getMagicBokehCenterY() { return _magicBokehCenterY; }
 		bool getMagicBokehShowGuide() { return _magicBokehShowGuide; }
+		float getLensFNumber() { return _lensFNumber; }
+		float getCentimetersPerUnit() { return _centimetersPerUnit; }
+		bool getFoVIsVertical() { return _fovIsVertical; }
 		void applyMagicBokehPreset(int presetIndex);
 		// Returns the index in MagicBokehPresets of the preset which matches the current settings, or -1 if there's none
 		int getActiveMagicBokehPreset() const;
@@ -537,6 +543,10 @@ private:
 		float _magicBokehCenterX = 0.5f;
 		float _magicBokehCenterY = 0.5f;
 		bool _magicBokehShowGuide = false;
+		// for the lens calculator
+		float _lensFNumber = 2.0f;
+		float _centimetersPerUnit = 1.0f;
+		bool _fovIsVertical = false;
 		float _petzvalTangential = 0.0f;
 		float _petzvalSagittal = 0.0f;
 		float _petzvalStrength = 1.0f;
