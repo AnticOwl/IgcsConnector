@@ -587,7 +587,7 @@ static void displaySettings(reshade::api::effect_runtime* runtime)
 								{
 									unitScaleIndex = fabsf(unitScales[i] - centimetersPerUnit) < 0.0005f ? i : unitScaleIndex;
 								}
-								changed = ImGui::Combo("Game unit", &unitScaleIndex, "1 cm (Unreal Engine 4/5)\0" "2 cm (some Unreal Engine 3 games)\0" "1 inch (Source, id Tech)\0" "1 meter (Unity, CryEngine, many others)\0" "Custom\0\0");
+								changed = ImGui::Combo("Game unit", &unitScaleIndex, "1 cm (Unreal Engine 4/5)\0" "2 cm (some Unreal Engine 3 games)\0" "1 inch (Source, id Tech)\0" "1 meter (Decima, Unity, CryEngine)\0" "Custom\0\0");
 								if(ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
 								{
 									ImGui::SetTooltip("The size of 1 unit in the game world. If you don't know it, focus on a character and pick\nthe one for which the subject distance below looks right.");
